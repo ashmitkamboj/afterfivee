@@ -23,26 +23,25 @@ const CONFIG = {
   openHour: 17,       // शाम 5 बजे अपने आप Open
   closeHour: 2,       // रात 2 बजे के बाद ग्राहक को "Open" नहीं दिखेगा (बंद लिखा नहीं आएगा, ऑर्डर PRE-ORDER बनकर आएगा)
   topic: "5n-mchpdp289yeyvi",   // ऑर्डर यहाँ लाइव आते हैं (गुप्त रखें, बदलें नहीं)
-  addons: [["Extra coffee shot", 10], ["Honey", 10], ["Chocolate syrup", 15]],
+  addons: [["Extra coffee shot", 10], ["Chocolate syrup", 15]],
   flavors: ["Classic", "Vanilla", "Butterscotch", "Hazelnut"],  // आपकी कॉफ़ी के फ्लेवर (कीमत सब की एक)
+  drinkAddons: [["Extra chocolate syrup", 15]],
   foodAddons: [["Extra cheese", 10], ["Extra masala", 5]],
-  picks: ["Patiala Coffee", "Honey Latte", "Choco Toofan Cold Coffee"],  // "Our pick" टैग
+  picks: ["Patiala Coffee", "Foam King Coffee", "Choco Hug Coffee"],  // "Our pick" टैग
   siteUrl: ""         // खाली छोड़ें
 };
 
 /* हर लाइन: ["नाम", कीमत, "विवरण"] */
 /* ["नाम", Small (~100 ml) कीमत, "विवरण", Large कीमत (0 = सिर्फ़ एक साइज़), "hot"/"cold"/"food"] */
 const MENU = [
-  ["Black Coffee", 20, "Coffee and hot water, nothing else", 30, "hot"],
-  ["Kadak Shot Coffee", 20, "Strong, short and punchy", 0, "hot"],
-  ["Honey Black Coffee", 25, "Black coffee with honey", 35, "hot"],
-  ["Foam King Coffee", 25, "Strong coffee, hot milk, thick foam", 40, "hot"],
-  ["Milk Coffee", 30, "Strong milk coffee, less foam", 45, "hot"],
-  ["Patiala Coffee", 30, "Milky coffee, filled right up to the brim", 45, "hot"],
-  ["Choco Hug Coffee", 40, "Hot coffee with chocolate syrup", 60, "hot"],
-  ["Honey Latte", 40, "Latte sweetened with honey", 60, "hot"],
-  ["Thandi Talab Cold Coffee", 35, "Chilled, frothy milk coffee", 45, "cold"],
-  ["Choco Toofan Cold Coffee", 45, "Cold coffee with chocolate syrup, inside and on the glass", 70, "cold"]
+  ["Black Coffee", 20, "Hot coffee, nothing else", 30, "hot"],
+  ["Kadak Shot Coffee", 20, "Double-strength coffee in a small cup", 0, "hot"],
+  ["Foam King Coffee", 30, "Coffee, hot milk and thick frothy foam", 40, "hot"],
+  ["Milk Coffee", 30, "Strong milk coffee, smooth and hot", 45, "hot"],
+  ["Patiala Coffee", 35, "Milky coffee, filled right up to the brim", 50, "hot"],
+  ["Choco Hug Coffee", 40, "Hot milk coffee with chocolate syrup", 60, "hot"],
+  ["Choco Black Coffee", 25, "Black coffee with a swirl of chocolate syrup", 35, "hot"],
+  ["Hot Chocolate", 40, "Hot frothy milk with chocolate syrup, no coffee", 60, "drink"]
 ];
 /* ================= इसके नीचे कुछ बदलने की ज़रूरत नहीं ================= */
 </script>
@@ -175,7 +174,7 @@ html{font-size:clamp(15px,.9rem + .35vw,18px)}
   <header><div class="wrap"><div><h1 id="cafe"></h1><p id="tagline"></p></div><div class="badge" id="badge"></div></div></header>
   <main class="wrap"><div class="warn" id="closed" hidden></div><div class="how"><span>📱<b>Order</b></span><span>💸<b>Pay</b></span><span>☕<b>We brew</b></span><span>🛵<b>Get it</b></span></div>
   <h2>★ Best Sellers</h2><div id="best"></div>
-  <h2>Full Menu</h2><div class="seg" id="tabs"></div><div id="menu" style="margin-top:12px"></div><p class="foot">Freshly made to order · Pickup or room delivery</p></main>
+  <h2>Full Menu</h2><div class="seg" id="tabs" hidden></div><div id="menu" style="margin-top:12px"></div><p class="foot">Freshly made to order · Pickup or room delivery</p></main>
   <div class="bar" id="bar" hidden><div class="wrap"><button class="primary" id="openCart"><span id="barCount"></span><span>View cart →</span></button></div></div>
   <div class="overlay" id="overlay" hidden>
     <div class="sheet" role="dialog" aria-label="Your order">
@@ -2652,8 +2651,8 @@ $("tagline").textContent = CONFIG.tagline;
 const items = {};
 MENU.forEach(([name, price, desc, large, kind]) => items[name] = { name, price, desc, large, kind });
 const base = id => id.split("|")[0], sizeOf = id => id.split("|")[1] || "M", flavorOf = id => id.split("|")[2] || "", sz = {}, fl = {};
-const flavored = id => items[base(id)].kind !== "food";
-const addonsFor = id => items[base(id)].kind === "food" ? CONFIG.foodAddons : CONFIG.addons;
+const flavored = id => ["hot", "cold"].includes(items[base(id)].kind);
+const addonsFor = id => { const k = items[base(id)].kind; return k === "drink" ? CONFIG.drinkAddons : k === "food" ? CONFIG.foodAddons : CONFIG.addons; };
 const isOpen = () => { const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date())); return h >= CONFIG.openHour || h < CONFIG.closeHour; };
 const KEY = "after9:cart";
 let cart = {};
@@ -2664,7 +2663,7 @@ const orderId = () => Math.random().toString(36).slice(2, 6).toUpperCase();
 let oid = orderId(), lastTotal = null;
 const picked = n => document.querySelector(`input[name=${n}]:checked`).value;
 let tab = "Hot", extras = {};
-const kindOk = n => tab === "All" || items[n].kind === tab.toLowerCase();
+const kindOk = n => tab === "All" || (items[n].kind === "cold") === (tab === "Cold");
 const extraList = id => (extras[id] || []).map(i => addonsFor(id)[i]);
 const price = id => (sizeOf(id) === "L" ? items[base(id)].large : items[base(id)].price) + extraList(id).reduce((a, x) => a + x[1], 0);
 const label = id => { const b = base(id), parts = [];
@@ -2688,9 +2687,9 @@ function control(id) {
 }
 /* [ऊपर का रंग, नीचे का रंग, झाग, ठंडा(गिलास), चॉकलेट, शहद] */
 const LOOK = { "Black Coffee": ["#4a2312","#170a04"], "Kadak Shot Coffee": ["#5c2c12","#1c0b04",0,0,0,0,1],
-  "Choco Hug Coffee": ["#8b5a3c","#4a2918",1], "Honey Black Coffee": ["#8a4a14","#3a1a05",0,0,0,1], "Foam King Coffee": ["#b57a48","#6b3d1f",2],
+  "Choco Hug Coffee": ["#8b5a3c","#4a2918",1], "Hot Chocolate": ["#6e432a","#2e180d",1], "Choco Black Coffee": ["#4a2a18","#170a04"], "Dalgona Coffee": ["#d9a066","#7a4a25",2], "Honey Black Coffee": ["#8a4a14","#3a1a05",0,0,0,1], "Foam King Coffee": ["#b57a48","#6b3d1f",2],
   "Patiala Coffee": ["#d2a679","#9a6a45",1,1], "Honey Latte": ["#dcab6a","#a9702f",1,1,0,1],
-  "Thandi Talab Cold Coffee": ["#c99a72","#8a5a3a",1,1,0,0,0,1], "Choco Toofan Cold Coffee": ["#8b5a3c","#4a2918",1,1,1,0,0,1] };
+  "Cold Coffee": ["#c99a72","#8a5a3a",1,1,0,0,0,1], "Chocolate Cold Coffee": ["#8b5a3c","#4a2918",1,1,1,0,0,1] };
 function art(id, k) {
   const [a, b, foam, glass, choc, honey, small, ice] = LOOK[id] || ["#8a5a3a", "#4a2918"];
   const top = small ? 38 : glass ? 20 : 34, g = "g" + k;
@@ -2726,7 +2725,7 @@ function row(id, withDesc) {
   if (withDesc && it.large) {
     const box = el("div", "extras");
     box.style.margin = "6px 0 0";
-    [["M", "Small 100 ml", it.price], ["L", "Large 180 ml", it.large]].forEach(([k, n, pr]) => {
+    [["M", "Small", it.price], ["L", "Large", it.large]].forEach(([k, n, pr]) => {
       const bt = el("button", (sz[id] || "M") === k ? "on" : "", n + " " + money(pr));
       bt.onclick = () => { sz[id] = k; render(); };
       box.append(bt);
